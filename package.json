@@ -1,0 +1,48 @@
+{
+  "name": "telugu-slide-snap",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc -b && vite build",
+    "lint": "oxlint",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "@fontsource/anek-telugu": "^5.3.1",
+    "@fontsource/baloo-tammudu-2": "^5.3.1",
+    "@fontsource/chathura": "^5.3.1",
+    "@fontsource/dhurjati": "^5.3.1",
+    "@fontsource/gurajada": "^5.3.1",
+    "@fontsource/hind-guntur": "^5.3.1",
+    "@fontsource/mallanna": "^5.3.1",
+    "@fontsource/mandali": "^5.3.1",
+    "@fontsource/noto-sans-telugu": "^5.3.1",
+    "@fontsource/noto-serif-telugu": "^5.3.1",
+    "@fontsource/ntr": "^5.3.1",
+    "@fontsource/peddana": "^5.3.1",
+    "@fontsource/ponnala": "^5.3.1",
+    "@fontsource/ramabhadra": "^5.3.1",
+    "@fontsource/suranna": "^5.3.1",
+    "@fontsource/tiro-telugu": "^5.3.1",
+    "@tailwindcss/vite": "^4.3.5",
+    "@types/file-saver": "^2.0.7",
+    "file-saver": "^2.0.5",
+    "html-to-image": "^2.3.2",
+    "jszip": "^3.10.2",
+    "lucide-react": "^1.95.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "tailwindcss": "^4.3.5"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.1",
+    "oxlint": "^1.98.0",
+    "typescript": "~7.1.2",
+    "vite": "^8.4.5"
+  }
+}

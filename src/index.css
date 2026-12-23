@@ -1,0 +1,74 @@
+@import "tailwindcss";
+
+/* Locally bundled Telugu fonts via @fontsource for instant load & reliable html-to-image export */
+@import "@fontsource/noto-sans-telugu/400.css";
+@import "@fontsource/noto-sans-telugu/600.css";
+@import "@fontsource/noto-sans-telugu/700.css";
+@import "@fontsource/noto-sans-telugu/800.css";
+
+@import "@fontsource/ramabhadra/400.css";
+
+@import "@fontsource/baloo-tammudu-2/400.css";
+@import "@fontsource/baloo-tammudu-2/600.css";
+@import "@fontsource/baloo-tammudu-2/700.css";
+@import "@fontsource/baloo-tammudu-2/800.css";
+
+@import "@fontsource/hind-guntur/400.css";
+@import "@fontsource/hind-guntur/500.css";
+@import "@fontsource/hind-guntur/600.css";
+@import "@fontsource/hind-guntur/700.css";
+
+@import "@fontsource/mandali/400.css";
+@import "@fontsource/tiro-telugu/400.css";
+@import "@fontsource/ponnala/400.css";
+@import "@fontsource/suranna/400.css";
+@import "@fontsource/gurajada/400.css";
+
+/* Additional 7 Telugu fonts */
+@import "@fontsource/anek-telugu/400.css";
+@import "@fontsource/anek-telugu/600.css";
+@import "@fontsource/anek-telugu/700.css";
+
+@import "@fontsource/noto-serif-telugu/400.css";
+@import "@fontsource/noto-serif-telugu/600.css";
+@import "@fontsource/noto-serif-telugu/700.css";
+
+@import "@fontsource/chathura/400.css";
+@import "@fontsource/chathura/700.css";
+@import "@fontsource/chathura/800.css";
+
+@import "@fontsource/dhurjati/400.css";
+@import "@fontsource/ntr/400.css";
+@import "@fontsource/mallanna/400.css";
+@import "@fontsource/peddana/400.css";
+
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+    margin: 0;
+    padding: 0;
+    background-color: #09090b;
+    font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  }
+}
+
+/* Subtle custom scrollbars for dark workspace */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #27272a;
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #3f3f46;
+}
