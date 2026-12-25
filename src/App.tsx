@@ -9,9 +9,12 @@ import {
   Archive,
   Bold,
   Check,
+  ChevronDown,
+  ChevronRight,
   Copy,
   Download,
   Eraser,
+  ExternalLink,
   FileImage,
   Grid,
   Italic,
@@ -21,6 +24,7 @@ import {
   Plus,
   RotateCcw,
   Sparkles,
+  X,
 } from 'lucide-react';
 import {
   ASPECT_RATIOS,
@@ -38,6 +42,13 @@ import { SlideCanvas, type SlideRenderSettings } from './components/SlideCanvas'
 import { FontGalleryGrid } from './components/FontGalleryGrid';
 import { SlideFilmstrip } from './components/SlideFilmstrip';
 import { FullscreenPresenter } from './components/FullscreenPresenter';
+import {
+  SYNC_STORAGE_KEY,
+  type SyncDeckPayload,
+  type SyncMessage,
+  createSyncChannel,
+  saveDeckToStorage,
+} from './utils/presenterSync';
 
 type ViewTab = 'editor' | 'gallery';
 
@@ -64,6 +75,10 @@ export function App() {
 
   const [isInlineEditing, setIsInlineEditing] = useState<boolean>(false);
   const [isPresenting, setIsPresenting] = useState<boolean>(false);
+  const [isPresentMenuOpen, setIsPresentMenuOpen] = useState<boolean>(false);
+  const [isPresenterConnected, setIsPresenterConnected] = useState<boolean>(false);
+  const presentMenuRef = useRef<HTMLDivElement>(null);
+  const syncChannelRef = useRef<BroadcastChannel | null>(null);
 
   const [exportStatus, setExportStatus] = useState<string | null>(null);
   const [copied, setCopied] = useState<boolean>(false);
@@ -224,6 +239,127 @@ export function App() {
     document.addEventListener('mousedown', handlePointerDown);
     return () => document.removeEventListener('mousedown', handlePointerDown);
   }, [isInlineEditing]);
+
+  // Close Present dropdown on outside click or Escape
+  useEffect(() => {
+    if (!isPresentMenuOpen) return;
+    const handlePointerDown = (e: MouseEvent) => {
+      if (
+        presentMenuRef.current &&
+        !presentMenuRef.current.contains(e.target as Node)
+      ) {
+        setIsPresentMenuOpen(false);
+      }
+    };
+    const handleKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setIsPresentMenuOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handlePointerDown);
+    window.addEventListener('keydown', handleKey);
+    return () => {
+      document.removeEventListener('mousedown', handlePointerDown);
+      window.removeEventListener('keydown', handleKey);
+    };
+  }, [isPresentMenuOpen]);
+
+  // Real-time 2-screen sync (BroadcastChannel + localStorage fallback)
+  const latestDeckRef = useRef<SyncDeckPayload>({
+    slides,
+    activeSlideIndex,
+    ratioId,
+    updatedAt: Date.now(),
+  });
+  latestDeckRef.current = {
+    slides,
+    activeSlideIndex,
+    ratioId,
+    updatedAt: Date.now(),
+  };
+
+  useEffect(() => {
+    const ch = createSyncChannel();
+    syncChannelRef.current = ch;
+
+    if (ch) {
+      ch.onmessage = (event: MessageEvent<SyncMessage>) => {
+        const msg = event.data;
+        if (msg.type === 'PRESENTER_HELLO') {
+          setIsPresenterConnected(true);
+          saveDeckToStorage(latestDeckRef.current);
+          ch.postMessage({
+            type: 'DECK_STATE',
+            payload: latestDeckRef.current,
+          } satisfies SyncMessage);
+        } else if (msg.type === 'PRESENTER_BYE') {
+          setIsPresenterConnected(false);
+        } else if (msg.type === 'NAVIGATE_SLIDE') {
+          const target = latestDeckRef.current.slides[msg.payload.activeSlideIndex];
+          if (target) {
+            setActiveSlideId(target.id);
+          }
+        }
+      };
+    }
+
+    const handleStorage = (e: StorageEvent) => {
+      if (e.key === SYNC_STORAGE_KEY && e.newValue) {
+        try {
+          const parsed = JSON.parse(e.newValue) as SyncDeckPayload;
+          const target = latestDeckRef.current.slides[parsed.activeSlideIndex];
+          if (target) {
+            setActiveSlideId(target.id);
+          }
+        } catch {
+          // Ignore malformed storage payload
+        }
+      }
+    };
+    window.addEventListener('storage', handleStorage);
+
+    return () => {
+      window.removeEventListener('storage', handleStorage);
+      ch?.close();
+      syncChannelRef.current = null;
+    };
+  }, []);
+
+  // Broadcast updated deck state whenever slides, active slide, or ratio changes
+  useEffect(() => {
+    const payload: SyncDeckPayload = {
+      slides,
+      activeSlideIndex,
+      ratioId,
+      updatedAt: Date.now(),
+    };
+    saveDeckToStorage(payload);
+    syncChannelRef.current?.postMessage({
+      type: 'DECK_STATE',
+      payload,
+    } satisfies SyncMessage);
+  }, [slides, activeSlideIndex, ratioId]);
+
+  const handleOpenExternalPresenter = () => {
+    const payload: SyncDeckPayload = {
+      slides,
+      activeSlideIndex,
+      ratioId,
+      updatedAt: Date.now(),
+    };
+    saveDeckToStorage(payload);
+    const presenterUrl = `${window.location.origin}${window.location.pathname}?mode=present`;
+    window.open(presenterUrl, '_blank');
+    setIsPresentMenuOpen(false);
+    setIsPresenterConnected(true);
+  };
+
+  const handleDisconnectPresenter = () => {
+    syncChannelRef.current?.postMessage({
+      type: 'CLOSE_PRESENTER',
+    } satisfies SyncMessage);
+    setIsPresenterConnected(false);
+  };
 
   const exportRef = useRef<HTMLDivElement>(null);
 
@@ -477,20 +613,92 @@ export function App() {
           ))}
         </div>
 
-        {/* Right: Present & Export Actions */}
+        {/* Right: Present Dropdown, Live Synced Badge & Export Actions */}
         <div className="flex items-center gap-1.5 shrink-0">
-          <button
-            type="button"
-            onClick={() => {
-              setIsInlineEditing(false);
-              setIsPresenting(true);
-            }}
-            title="Present Fullscreen"
-            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-sky-500/40 bg-sky-500/10 hover:bg-sky-500/20 text-sky-300 text-xs font-medium transition cursor-pointer"
-          >
-            <Play className="w-3.5 h-3.5 fill-current" />
-            <span className="hidden md:inline">Present</span>
-          </button>
+          {isPresenterConnected && (
+            <div className="hidden sm:inline-flex items-center gap-1.5 pl-2.5 pr-1.5 py-1 rounded-lg bg-emerald-500/10 border border-emerald-500/30 text-emerald-300 text-xs font-medium">
+              <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
+              <span>Live Synced</span>
+              <button
+                type="button"
+                onClick={() => {
+                  const next = Math.min(activeSlideIndex + 1, slides.length - 1);
+                  setActiveSlideId(slides[next].id);
+                }}
+                disabled={activeSlideIndex >= slides.length - 1}
+                title="Jump to next slide"
+                className="p-0.5 rounded hover:bg-emerald-500/20 disabled:opacity-30 cursor-pointer"
+              >
+                <ChevronRight className="w-3.5 h-3.5" />
+              </button>
+              <button
+                type="button"
+                onClick={handleDisconnectPresenter}
+                title="Close presenter tab"
+                className="p-0.5 rounded hover:bg-emerald-500/20 cursor-pointer"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          )}
+
+          {/* Present Dropdown */}
+          <div ref={presentMenuRef} className="relative">
+            <button
+              type="button"
+              onClick={() => setIsPresentMenuOpen((prev) => !prev)}
+              title="Present options"
+              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-sky-500/40 bg-sky-500/10 hover:bg-sky-500/20 text-sky-300 text-xs font-medium transition cursor-pointer"
+            >
+              <Play className="w-3.5 h-3.5 fill-current" />
+              <span className="hidden md:inline">Present</span>
+              <ChevronDown className="w-3 h-3 opacity-80" />
+            </button>
+
+            {isPresentMenuOpen && (
+              <div className="absolute right-0 mt-2 w-72 rounded-xl bg-[#18181B] border border-zinc-800 shadow-2xl p-1.5 z-50">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsPresentMenuOpen(false);
+                    setIsInlineEditing(false);
+                    setIsPresenting(true);
+                  }}
+                  className="w-full flex items-start gap-3 p-2.5 rounded-lg hover:bg-zinc-800/80 text-left transition cursor-pointer"
+                >
+                  <div className="p-1.5 rounded-md bg-sky-500/15 text-sky-400 shrink-0 mt-0.5">
+                    <Maximize2 className="w-4 h-4" />
+                  </div>
+                  <div className="min-w-0">
+                    <div className="text-xs font-semibold text-zinc-100">
+                      Same Tab (Fullscreen)
+                    </div>
+                    <div className="text-[11px] text-zinc-400 mt-0.5">
+                      Present right here in fullscreen
+                    </div>
+                  </div>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={handleOpenExternalPresenter}
+                  className="w-full flex items-start gap-3 p-2.5 rounded-lg hover:bg-zinc-800/80 text-left transition cursor-pointer mt-0.5"
+                >
+                  <div className="p-1.5 rounded-md bg-emerald-500/15 text-emerald-400 shrink-0 mt-0.5">
+                    <ExternalLink className="w-4 h-4" />
+                  </div>
+                  <div className="min-w-0">
+                    <div className="text-xs font-semibold text-zinc-100">
+                      New Tab (2nd Screen)
+                    </div>
+                    <div className="text-[11px] text-zinc-400 mt-0.5">
+                      Opens a synced presenter tab for projectors
+                    </div>
+                  </div>
+                </button>
+              </div>
+            )}
+          </div>
 
           <button
             type="button"
@@ -1201,6 +1409,10 @@ export function App() {
           slides={slides}
           initialIndex={activeSlideIndex}
           ratio={ratio}
+          onSlideChange={(idx) => {
+            const target = slides[idx];
+            if (target) setActiveSlideId(target.id);
+          }}
           onClose={() => setIsPresenting(false)}
         />
       )}
